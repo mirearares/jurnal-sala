@@ -34,7 +34,7 @@ button,input,textarea{font:inherit;color:inherit}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;border:0;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
 .btn.ghost{background:none;color:var(--ink);border:1.5px solid var(--line)}.btn.wide{width:100%}.btn svg{width:20px;height:20px}
-.note{margin:12px 0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--legs) 16%,var(--card));font-size:15px}
+.note{position:sticky;top:calc(6px + env(safe-area-inset-top));z-index:4;box-shadow:0 4px 14px rgba(0,0,0,.18);margin:12px 0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--legs) 16%,var(--card));font-size:15px}
 h2{font-size:26px;margin:28px 0 4px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -114,7 +114,7 @@ textarea{resize:vertical;line-height:1.5}
   <h2>Backup</h2>
   <p class="eyebrow" id="bkInfo"></p>
   <div class="card rule" id="bkBody"></div>
-  <input id="bkFile" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+  <input id="bkFile" type="file" hidden>
 </section>
 
 <style>
@@ -222,9 +222,11 @@ const LocalDB={collection(p){return{onSnapshot(next,err){(async()=>{const[k,v]=a
   doc(p){return{onSnapshot(next,err){IDB.get('docs',p).then(v=>next({id:p.split('/').pop(),exists:v!==undefined,data:()=>v,metadata:{fromCache:false,hasPendingWrites:false}})).catch(()=>err&&err({code:'unavailable'}));return()=>{}},set:d=>IDB.put('docs',p,d)}}};
 const URLS=new Map();
 const rid=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
-const LocalAssets={async upload(blob,o){const id=rid(),t=o&&o.type;await IDB.put('blobs',id,t&&blob.type!==t?new Blob([blob],{type:t}):blob);return{id}},async delete(id){await IDB.del('blobs',id);const u=URLS.get(id);if(u){URL.revokeObjectURL(u);URLS.delete(id)}return{deleted:true}}};
-const getBlob=id=>CLAUDE?fetch('/_blob/'+id).then(r=>r.ok?r.blob():null):IDB.get('blobs',id).then(b=>b||null);
-const srcFor=id=>CLAUDE?Promise.resolve('/_blob/'+id):URLS.has(id)?Promise.resolve(URLS.get(id)):IDB.get('blobs',id).then(b=>{if(!b)return'';const u=URL.createObjectURL(b);URLS.set(id,u);return u}).catch(()=>'');
+const toBlob=r=>r instanceof Blob?r:r&&r.buf?new Blob([r.buf],{type:r.type||''}):null;
+async function putBlob(id,blob,type){type=type||blob.type||'';if(blob.size<=100*1048576){await IDB.put('blobs',id,{type,buf:await blob.arrayBuffer()});return}try{await IDB.put('blobs',id,type&&blob.type!==type?new Blob([blob],{type}):blob)}catch(e){await IDB.put('blobs',id,{type,buf:await blob.arrayBuffer()})}}
+const LocalAssets={async upload(blob,o){const id=rid();await putBlob(id,blob,o&&o.type);return{id}},async delete(id){await IDB.del('blobs',id);const u=URLS.get(id);if(u){URL.revokeObjectURL(u);URLS.delete(id)}return{deleted:true}}};
+const getBlob=id=>CLAUDE?fetch('/_blob/'+id).then(r=>r.ok?r.blob():null):IDB.get('blobs',id).then(r=>toBlob(r));
+const srcFor=id=>CLAUDE?Promise.resolve('/_blob/'+id):URLS.has(id)?Promise.resolve(URLS.get(id)):IDB.get('blobs',id).then(r=>{const b=toBlob(r);if(!b)return'';const u=URL.createObjectURL(b);URLS.set(id,u);return u}).catch(()=>'');
 function hydrate(root){for(const el of (root||document).querySelectorAll('[data-blob]:not([data-h])')){el.dataset.h=1;srcFor(el.dataset.blob).then(u=>{if(u)el.src=u+(el.dataset.frag?'#t=0.1':'')});if(el.dataset.poster)srcFor(el.dataset.poster).then(u=>{if(u)el.poster=u})}}
 const mb=n=>(n/1048576).toFixed(n<10485760?1:0).replace('.',',')+' MB';
 const EXT={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/heic':'heic','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'};
@@ -394,15 +396,18 @@ async function saveZip(z){const name='jurnal-sala-backup-'+today()+'.zip';
   const f=new File([z],name,{type:'application/zip'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});bkZip=null;bkMsg='Gata. Păstrează fișierul în Fișiere sau iCloud.';renderBk()}catch(e){if(e&&e.name==='AbortError')setBk('Ai anulat. Poți încerca din nou.');else dlAnchor(f)}return}
   dlAnchor(f)}
-async function importZip(file){note('Se citește backup-ul…');
-  try{const z=await unzip(file),dj=await z.get('data.json');if(!dj)throw{code:'format'};const meta=JSON.parse(await dj.text());if(!meta||!/^(jurnal-sala|revenire-umar)-backup$/.test(meta.format)||typeof meta.docs!=='object')throw{code:'format'};
-    await IDB.clear('docs');await IDB.clear('blobs');
-    for(const k in meta.docs)if(/^(days\/\d{4}-\d{2}-\d{2}|app\/(rules|weights))$/.test(k)&&meta.docs[k]&&typeof meta.docs[k]==='object')await IDB.put('docs',k,meta.docs[k]);
+async function importZip(file){const fail=m=>{note(m);toast('Importul nu a mers.')};note('Se citește fișierul „'+(file.name||'backup')+'”…');
+  let z,meta;
+  try{z=await unzip(file)}catch(e){fail('Fișierul ales nu e o arhivă .zip. Alege fișierul „jurnal-sala-backup-….zip” din Fișiere, nu folderul dezarhivat și nici o poză.');return}
+  try{const dj=await z.get('data.json');if(!dj)throw 0;meta=JSON.parse(await dj.text());if(!meta||!/^(jurnal-sala|revenire-umar)-backup$/.test(meta.format)||typeof meta.docs!=='object')throw 0}catch(e){fail('Arhiva nu conține un backup al jurnalului. Fă backup-ul din aplicația din Claude: Reguli → Backup.');return}
+  try{await IDB.clear('docs');await IDB.clear('blobs');
     const list=Array.isArray(meta.media)?meta.media:[];let i=0;
-    for(const m of list){i++;note(`Se importă pozele: ${i}/${list.length}`);if(!m||!okId(m.id)||typeof m.path!=='string')continue;const b=await z.get(m.path);if(b)await IDB.put('blobs',m.id,new Blob([b],{type:typeof m.type==='string'?m.type:''}))}
+    for(const m of list){i++;note(`Se importă pozele și video-urile: ${i}/${list.length}`);if(!m||!okId(m.id)||typeof m.path!=='string')continue;const b=await z.get(m.path);if(b)await putBlob(m.id,b,typeof m.type==='string'?m.type:'')}
+    note('Se importă zilele…');
+    for(const k in meta.docs)if(/^(days\/\d{4}-\d{2}-\d{2}|app\/(rules|weights))$/.test(k)&&meta.docs[k]&&typeof meta.docs[k]==='object')await IDB.put('docs',k,meta.docs[k]);
     try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
     note('Gata! Se deschide jurnalul…');setTimeout(()=>location.reload(),600)
-  }catch(e){note('');toast(e&&e.name==='QuotaExceededError'?'Nu e destul spațiu pe telefon.':'Fișierul nu e un backup valid al jurnalului.')}}
+  }catch(e){fail(e&&e.name==='QuotaExceededError'?'Nu e destul spațiu liber pe telefon pentru poze și video-uri.':'Nu am putut salva datele în telefon ('+((e&&(e.name||e.message))||'eroare necunoscută')+'). Trimite-mi o captură cu mesajul ăsta.')}}
 function renderAll(){renderDays();renderRules();renderCk();renderW();renderBk()}
 function route(){const h=(location.hash||'').slice(1),v=['zile','reguli','greutate'].includes(h)?h:'zile';for(const s of document.querySelectorAll('.view'))s.hidden=s.id!=='v-'+v;for(const a of document.querySelectorAll('.tabs a'))a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');window.scrollTo(0,0);if(v==='greutate')drawW()}
 window.addEventListener('hashchange',route);
