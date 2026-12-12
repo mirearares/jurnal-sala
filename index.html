@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jurnal sală">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#111214">
+<title>Jurnal de sală</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a lifter's own logbook, short and direct, in Romanian.
+   IDEA: the 30-day punch card from the gym bag; every session gets stamped.
+   PICTURE: the stamped 30-day card at the top of Zile, coloured by split.
+   COLOUR+TYPE: chalk / cast iron; plate red = push, steel blue = pull, safety orange = legs. Barlow Condensed + Barlow.
+   LAYOUT: one phone column, bottom tab bar, full-screen sheet to edit a day. */
+:root{color-scheme:light dark;--bg:light-dark(#f2f0eb,#111214);--card:light-dark(#fff,#1c1d20);--ink:light-dark(#16171a,#efede8);--mute:light-dark(#6a6964,#9c9a95);--line:light-dark(#e0ddd5,#2d2e32);--push:light-dark(#cf2730,#ff5b60);--pull:light-dark(#2361d4,#5d95ff);--legs:light-dark(#d97400,#ffa230);--miss:light-dark(#a19e98,#6c6a66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body.lock{overflow:hidden}
+h1,h2,h3,.big,.c,.dh b,.done{font-family:'Barlow Condensed',Barlow,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2.5px solid var(--pull);outline-offset:2px}
+.app{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom))}
+.eyebrow{margin:0;font-size:15px;color:var(--mute);font-weight:500}
+.big{font-size:clamp(40px,12vw,52px);line-height:1.02;font-weight:700;margin:2px 0 8px;text-wrap:balance}
+.stats{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute);font-size:15px}.stats b{color:var(--ink);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;border:0;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);border:1.5px solid var(--line)}.btn.wide{width:100%}.btn svg{width:20px;height:20px}
+.note{margin:12px 0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--legs) 16%,var(--card));font-size:15px}
+h2{font-size:26px;margin:28px 0 4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<p class="note" id="note" hidden></p>
+
+<style>
+.calh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.calh div{text-align:center}.calh b{display:block;font:700 23px/1.1 'Barlow Condensed',sans-serif}.calh small{color:var(--mute);font-size:14px}
+.nav{flex:none;width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:none;display:grid;place-items:center;cursor:pointer}.nav svg{width:22px;height:22px}.nav:disabled{opacity:.3;cursor:default}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.c i{position:absolute;left:18%;bottom:5px;height:3px;border-radius:2px;background:currentColor;width:calc(64% * var(--p))}
+.wd{font-size:13px;color:var(--mute);text-align:center;font-weight:600}
+.c{aspect-ratio:1;border-radius:11px;border:1.5px solid var(--line);background:none;font-size:19px;font-weight:700;position:relative;display:grid;place-items:center;padding:0;cursor:pointer;color:var(--ink)}
+.c.push{background:var(--push);border-color:var(--push);color:#fff}.c.pull{background:var(--pull);border-color:var(--pull);color:#fff}.c.legs{background:var(--legs);border-color:var(--legs);color:#fff}
+.c.other{background:var(--ink);border-color:var(--ink);color:var(--bg)}.c.rest{border-style:dashed;border-color:var(--mute)}
+.c.miss{color:var(--mute);background:linear-gradient(to top right,transparent calc(50% - 1px),var(--miss) calc(50% - 1px),var(--miss) calc(50% + 1px),transparent calc(50% + 1px))}
+.c.fut{opacity:.38;cursor:default}.c.now{outline:2.5px solid var(--ink);outline-offset:2px}
+.c.ok::after{content:'';position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:currentColor}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px;color:var(--mute)}
+.leg span{display:inline-flex;align-items:center;gap:6px}.leg i{width:14px;height:14px;border-radius:4px;display:inline-block;border:1.5px solid var(--line)}
+.cta{margin-top:14px}
+.list{display:grid;gap:10px;margin-top:10px}
+.day{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--k,var(--line));border-radius:16px;padding:12px 14px;cursor:pointer}
+.day.push{--k:var(--push)}.day.pull{--k:var(--pull)}.day.legs{--k:var(--legs)}.day.other{--k:var(--ink)}.day.miss{--k:var(--miss)}
+.dh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.dh b{font-size:21px;font-weight:700;line-height:1.15}
+.dn{color:var(--mute);font-size:14px;white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
+.tg{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.tg.ok{background:var(--ink);color:var(--bg)}.tg.no{background:none;border:1px dashed var(--mute);color:var(--mute)}
+.tx{margin:6px 0 0;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.th{display:flex;gap:6px;margin-top:10px;overflow:hidden}
+.th>span{position:relative;flex:none;width:64px;height:64px;border-radius:10px;overflow:hidden;background:var(--line);display:grid;place-items:center;color:var(--mute);font-size:13px;font-weight:600}
+.th img,.th video{width:100%;height:100%;object-fit:cover;display:block}
+.th svg{width:22px;height:22px}
+.pl{position:absolute;left:6px;bottom:6px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.6);display:grid;place-items:center;pointer-events:none}.th .pl svg,.tile .pl svg{width:12px;height:12px;fill:#fff}
+</style>
+<section class="view" id="v-zile">
+  <p class="eyebrow" id="sub">Jurnalul meu de sală</p>
+  <div id="dHead"><h1 class="big">Se încarcă…</h1></div>
+  <div class="card"><div class="calh"><button class="nav" data-act="mprev" aria-label="Luna anterioară"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><div id="calT"></div><button class="nav" id="mnext" data-act="mnext" aria-label="Luna următoare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button></div><div class="cal" id="cal"></div>
+    <div class="leg"><span><i style="background:var(--push);border-color:var(--push)"></i>Push</span><span><i style="background:var(--pull);border-color:var(--pull)"></i>Pull</span><span><i style="background:var(--legs);border-color:var(--legs)"></i>Picioare</span><span><i style="border-style:dashed;border-color:var(--mute)"></i>Zi liberă</span><span><i style="background:linear-gradient(to top right,transparent 45%,var(--miss) 45%,var(--miss) 55%,transparent 55%)"></i>Ratat</span><span>● zi completată</span><span>▬ cât din listă ai bifat</span></div>
+  </div>
+  <div class="cta" id="cta"></div>
+  <h2>Jurnal</h2>
+  <div class="list" id="list"></div>
+</section>
+
+<style>
+.rule{margin-top:10px}.rule p{margin:0}.rt{font-size:18px;font-weight:600;line-height:1.35}
+.rs{color:var(--mute);font-size:15px;margin-top:4px!important}.rs.ok{color:var(--ink)}
+.slips{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.slips li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--push) 9%,transparent)}
+.sd{font-weight:700;font-family:'Barlow Condensed',sans-serif;font-size:17px;white-space:nowrap;color:var(--push)}.sn{font-size:15px}
+.mini{min-height:40px;min-width:40px;padding:0 10px;border-radius:10px;border:0;background:none;color:var(--mute);font-weight:600;cursor:pointer}.mini.arm{background:var(--push);color:#fff}
+.ra{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.ra .btn{min-height:40px;padding:0 14px;font-size:15px}
+.sf{display:grid;gap:8px;margin-top:10px}
+.wk{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.wk span{padding:4px 10px;border-radius:10px;background:color-mix(in srgb,var(--ink) 7%,transparent);font-size:15px}.wk span.bad{background:var(--push);color:#fff}
+input,textarea{width:100%;font-size:16px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:11px 12px}
+textarea{resize:vertical;line-height:1.5}
+.startl{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px;color:var(--mute)}.startl input{width:auto;padding:8px 10px}.startl #rSub{flex:1}
+.cli{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px;align-items:center;padding:4px 0;border-top:1px solid var(--line)}.cli:first-child{border-top:0}.cli span{font-size:16px}
+.mini:disabled{opacity:.3}
+</style>
+<section class="view" id="v-reguli" hidden>
+  <p class="eyebrow">Ce ți-ai propus</p>
+  <h1 class="big">Reguli</h1>
+  <div id="rHead"></div>
+  <div id="rBody"></div>
+  <div class="card rule"><div class="sf"><input id="rNew" placeholder="Regulă nouă" maxlength="200"><button class="btn" data-act="radd">Adaugă regula</button></div></div>
+  <h2>Lista zilnică</h2>
+  <p class="eyebrow">Apare în fiecare zi și bifezi ce ai făcut. Modificările se văd în toate zilele.</p>
+  <div class="card" id="cBody" style="margin-top:10px"></div>
+  <div class="card rule"><div class="sf"><input id="cNew" placeholder="Ceva nou de bifat zilnic" maxlength="120"><button class="btn" data-act="cadd">Adaugă în listă</button></div></div>
+  <h2>Backup</h2>
+  <p class="eyebrow" id="bkInfo"></p>
+  <div class="card rule" id="bkBody"></div>
+  <input id="bkFile" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+</section>
+
+<style>
+.fig{position:relative;min-height:230px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig .ln{fill:none;stroke:var(--ink);stroke-width:2.5}.fig .dt{fill:var(--card);stroke:var(--ink);stroke-width:2.5}.fig text{fill:var(--mute);font:600 13px Barlow}.fig .vl{fill:var(--ink);font:700 15px 'Barlow Condensed',sans-serif}
+.wf{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px;margin-top:12px}.wf .full{grid-column:1/-1}
+.wl{display:grid;gap:6px;margin-top:12px}
+.wr{display:grid;grid-template-columns:auto auto 1fr auto;gap:12px;align-items:center;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.wr b{font:700 20px 'Barlow Condensed',sans-serif;white-space:nowrap}.wr .wn{color:var(--mute);font-size:14px}
+</style>
+<section class="view" id="v-greutate" hidden>
+  <p class="eyebrow">Cântărire în fiecare duminică</p>
+  <div id="wHead"><h1 class="big">—</h1></div>
+  <div class="card" style="margin-top:14px"><div class="fig"><svg id="wsvg" role="img" aria-label="Evoluția greutății"></svg></div></div>
+  <div class="card wf"><input id="wD" type="date" aria-label="Data"><input id="wK" inputmode="decimal" placeholder="kg, ex. 76,4" aria-label="Kilograme"><input id="wN" class="full" placeholder="Notă (opțional)" maxlength="200"><button class="btn full" data-act="wadd">Adaugă cântărirea</button></div>
+  <div class="wl" id="wList"></div>
+</section>
+</div>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:8px 0 6px;color:var(--mute);text-decoration:none;font-size:13px;font-weight:600}
+.tabs a[aria-current=page]{color:var(--ink)}.tabs svg{width:24px;height:24px}
+.sheet{position:fixed;inset:0;z-index:10;background:var(--bg);overflow-y:auto;overscroll-behavior:contain}
+.sh-h{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
+.sh-h .back{min-width:44px;min-height:44px;border:0;background:none;display:grid;place-items:center;cursor:pointer}.sh-h .back svg{width:26px;height:26px}
+.sh-t{flex:1}.sh-t b{display:block;font:700 22px/1.1 'Barlow Condensed',sans-serif}.sh-t small{color:var(--mute);font-size:14px}
+.sst{font-size:13px;color:var(--mute);white-space:nowrap}
+.sh-b{max-width:560px;margin:0 auto;padding:16px 16px 80px;display:grid;gap:22px}
+.sh-b h3{margin:0 0 8px;font-size:20px}
+.done{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 16px;border-radius:16px;border:2px dashed var(--mute);background:var(--card);font-size:22px;font-weight:700;cursor:pointer;text-align:left}
+.done[aria-pressed=true]{border:2px solid var(--ink);background:var(--ink);color:var(--bg)}
+.done .bx{flex:none;width:30px;height:30px;border-radius:8px;border:2px solid currentColor;display:grid;place-items:center}.done .bx svg{width:20px;height:20px;opacity:0}.done[aria-pressed=true] .bx svg{opacity:1}
+.h3r{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.h3r span{color:var(--mute);font-weight:600;font-size:15px}
+.cl{display:grid;gap:6px}
+.ck{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);text-align:left;cursor:pointer}
+.ck .bx{flex:none;width:26px;height:26px;border-radius:7px;border:2px solid var(--mute);display:grid;place-items:center}.ck .bx svg{width:17px;height:17px;opacity:0}
+.ck[aria-pressed=true]{border-color:var(--ink)}.ck[aria-pressed=true] .bx{background:var(--ink);border-color:var(--ink);color:var(--bg)}.ck[aria-pressed=true] .bx svg{opacity:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chip[aria-pressed=true].push{background:var(--push);border-color:var(--push);color:#fff}.chip[aria-pressed=true].pull{background:var(--pull);border-color:var(--pull);color:#fff}.chip[aria-pressed=true].legs{background:var(--legs);border-color:var(--legs);color:#fff}
+.cr{display:flex;align-items:center;gap:10px}.cr label{font:700 20px 'Barlow Condensed',sans-serif}.cr input{width:96px}
+.mg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--line)}
+.tile img,.tile video{width:100%;height:100%;object-fit:cover;display:block}
+.tile .v{position:absolute;inset:0;border:0;background:none;cursor:pointer;padding:0}
+.tile .x{position:absolute;top:6px;right:6px;min-width:36px;height:36px;padding:0 8px;border-radius:99px;border:0;background:rgba(0,0,0,.6);color:#fff;font-weight:600;font-size:14px;display:grid;place-items:center;cursor:pointer}.tile .x svg{width:16px;height:16px}.tile .x.arm{background:var(--push)}
+.tile .pl{width:30px;height:30px;left:8px;bottom:8px}.tile .pl svg{width:14px;height:14px}
+.tile.ph,.tile.add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:8px;color:var(--mute);font-size:13px;font-weight:600;background:none;border:1.5px dashed var(--line)}
+.tile.add{cursor:pointer;color:var(--ink);border-color:var(--mute);width:100%}.tile svg{width:26px;height:26px}
+.spin{width:24px;height:24px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--ink);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
+.viewer{position:fixed;inset:0;z-index:20;background:#000;display:flex}
+.vtrack{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.vtrack>div{flex:0 0 100%;scroll-snap-align:start;display:grid;place-items:center}
+.vtrack img,.vtrack video{max-width:100%;max-height:100vh;max-height:100dvh;object-fit:contain}
+.vb{position:absolute;z-index:2;width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;cursor:pointer}.vb svg{width:24px;height:24px}
+.vb.cl{top:calc(12px + env(safe-area-inset-top));right:12px}.vb.pv{left:10px;top:50%;margin-top:-24px}.vb.nx{right:10px;top:50%;margin-top:-24px}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:15px;max-width:calc(100% - 32px)}
+</style>
+<nav class="tabs">
+  <a href="#zile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Zile</a>
+  <a href="#reguli"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/></svg>Reguli</a>
+  <a href="#greutate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 10a4 4 0 0 1 8 0M12 10l1.6-2.2"/></svg>Greutate</a>
+</nav>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></div>
+<div class="viewer" id="viewer" hidden><div class="vtrack" id="vtrack"></div>
+  <button class="vb cl" data-act="vclose" aria-label="Închide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button class="vb pv" data-act="vprev" aria-label="Anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="vb nx" data-act="vnext" aria-label="Următor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{6,80}$/.test(s);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,b-1,c)};
+const addD=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const today=()=>ymd(new Date());
+const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s);
+const WD=['duminică','luni','marți','miercuri','joi','vineri','sâmbătă'];
+const MO=['ianuarie','februarie','martie','aprilie','mai','iunie','iulie','august','septembrie','octombrie','noiembrie','decembrie'];
+const MS=['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'];
+const longD=s=>{const d=parse(s),w=WD[d.getDay()];return w[0].toUpperCase()+w.slice(1)+' '+d.getDate()+' '+MO[d.getMonth()]};
+const shortD=s=>{const d=parse(s);return d.getDate()+' '+MS[d.getMonth()]};
+const kgf=n=>Number(n).toFixed(1).replace('.',',');
+const zile=n=>n===1?'1 zi':n<20?n+' zile':n+' de zile';
+const TAGS=['Push','Pull','Picioare','Piept','Spate','Umeri','Biceps','Triceps','Abdomen','Gambe','Cardio','Zi liberă','Ratat'];
+const TK={Push:'push',Piept:'push',Pull:'pull',Spate:'pull',Picioare:'legs',Gambe:'legs'};
+function kind(t){t=Array.isArray(t)?t:[];if(t.includes('Ratat'))return'miss';for(const k of['Push','Pull','Picioare','Piept','Spate','Gambe'])if(t.includes(k))return TK[k];if(t.includes('Zi liberă'))return'rest';return t.length?'other':''}
+const I={check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',play:'<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>',cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'};
+
+
+const CLAUDE=!!(window.claude&&typeof window.claude.use==='function');
+const IDB=(()=>{let p=null;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('jurnal-sala',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('docs'))d.createObjectStore('docs');if(!d.objectStoreNames.contains('blobs'))d.createObjectStore('blobs')};r.onsuccess=()=>res(r.result);r.onerror=()=>{p=null;rej(r.error)}}));
+  const tx=async(st,mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(st,mode),r=fn(t.objectStore(st));let out;if(r)r.onsuccess=()=>{out=r.result};t.oncomplete=()=>res(out);t.onerror=t.onabort=()=>rej(t.error)})};
+  return{open,get:(st,k)=>tx(st,'readonly',s=>s.get(k)),put:(st,k,v)=>tx(st,'readwrite',s=>s.put(v,k)),del:(st,k)=>tx(st,'readwrite',s=>s.delete(k)),keys:st=>tx(st,'readonly',s=>s.getAllKeys()),all:st=>tx(st,'readonly',s=>s.getAll()),clear:st=>tx(st,'readwrite',s=>s.clear())}})();
+const LocalDB={collection(p){return{onSnapshot(next,err){(async()=>{const[k,v]=await Promise.all([IDB.keys('docs'),IDB.all('docs')]);const docs=[];k.forEach((key,i)=>{key=String(key);if(key.startsWith(p+'/'))docs.push({id:key.slice(p.length+1),exists:true,data:()=>v[i],metadata:{fromCache:false}})});next({docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false}})})().catch(()=>err&&err({code:'unavailable'}));return()=>{}}}},
+  doc(p){return{onSnapshot(next,err){IDB.get('docs',p).then(v=>next({id:p.split('/').pop(),exists:v!==undefined,data:()=>v,metadata:{fromCache:false,hasPendingWrites:false}})).catch(()=>err&&err({code:'unavailable'}));return()=>{}},set:d=>IDB.put('docs',p,d)}}};
+const URLS=new Map();
+const rid=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const LocalAssets={async upload(blob,o){const id=rid(),t=o&&o.type;await IDB.put('blobs',id,t&&blob.type!==t?new Blob([blob],{type:t}):blob);return{id}},async delete(id){await IDB.del('blobs',id);const u=URLS.get(id);if(u){URL.revokeObjectURL(u);URLS.delete(id)}return{deleted:true}}};
+const getBlob=id=>CLAUDE?fetch('/_blob/'+id).then(r=>r.ok?r.blob():null):IDB.get('blobs',id).then(b=>b||null);
+const srcFor=id=>CLAUDE?Promise.resolve('/_blob/'+id):URLS.has(id)?Promise.resolve(URLS.get(id)):IDB.get('blobs',id).then(b=>{if(!b)return'';const u=URL.createObjectURL(b);URLS.set(id,u);return u}).catch(()=>'');
+function hydrate(root){for(const el of (root||document).querySelectorAll('[data-blob]:not([data-h])')){el.dataset.h=1;srcFor(el.dataset.blob).then(u=>{if(u)el.src=u+(el.dataset.frag?'#t=0.1':'')});if(el.dataset.poster)srcFor(el.dataset.poster).then(u=>{if(u)el.poster=u})}}
+const mb=n=>(n/1048576).toFixed(n<10485760?1:0).replace('.',',')+' MB';
+const EXT={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/heic':'heic','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'};
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+async function zipStore(files){const enc=new TextEncoder(),parts=[],cd=[],d=new Date(),tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();let off=0;
+  for(const f of files){const name=enc.encode(f.name),buf=new Uint8Array(await f.blob.arrayBuffer()),crc=crc32(buf),n=buf.length;
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(10,tm,true);h.setUint16(12,dt,true);h.setUint32(14,crc,true);h.setUint32(18,n,true);h.setUint32(22,n,true);h.setUint16(26,name.length,true);parts.push(h.buffer,name,f.blob);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(12,tm,true);c.setUint16(14,dt,true);c.setUint32(16,crc,true);c.setUint32(20,n,true);c.setUint32(24,n,true);c.setUint16(28,name.length,true);c.setUint32(42,off,true);cd.push(c.buffer,name);
+    off+=30+name.length+n}
+  const size=cd.reduce((a,x)=>a+x.byteLength,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cd,e.buffer],{type:'application/zip'})}
+async function unzip(file){const L=file.size,tl=Math.min(L,65557),t=new DataView(await file.slice(L-tl).arrayBuffer());let e=-1;for(let i=tl-22;i>=0;i--)if(t.getUint32(i,true)===0x06054b50){e=i;break}if(e<0)throw{code:'format'};
+  const n=t.getUint16(e+10,true),cs=t.getUint32(e+12,true),co=t.getUint32(e+16,true),cd=new DataView(await file.slice(co,co+cs).arrayBuffer()),dec=new TextDecoder(),ent={};let p=0;
+  for(let k=0;k<n;k++){if(cd.getUint32(p,true)!==0x02014b50)throw{code:'format'};const nl=cd.getUint16(p+28,true);ent[dec.decode(new Uint8Array(cd.buffer,cd.byteOffset+p+46,nl))]={m:cd.getUint16(p+10,true),cs:cd.getUint32(p+20,true),o:cd.getUint32(p+42,true)};p+=46+nl+cd.getUint16(p+30,true)+cd.getUint16(p+32,true)}
+  return{get:async name=>{const f=ent[name];if(!f)return null;const h=new DataView(await file.slice(f.o,f.o+30).arrayBuffer()),st=f.o+30+h.getUint16(26,true)+h.getUint16(28,true),b=file.slice(st,st+f.cs);if(f.m===0)return b;if(f.m===8&&typeof DecompressionStream==='function')return new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();throw{code:'format'}}}}
+let db=null,assets=null,days={},rules=null,weights=null,loaded=false,openDate=null,ups=0,slipForm=-1,editRule=-1,editCk=-1,calM=today().slice(0,7);
+const startD=()=>(rules&&isDate(rules.start)&&rules.start)||Object.keys(days).sort()[0]||today();
+const dayN=s=>diff(startD(),s)+1;
+const missOn=d=>days[d]&&kind(days[d].tags)==='miss';
+const weekStart=d=>addD(d,-((parse(d).getDay()+6)%7));
+const DEF_CHECK=[['sala','Am mers la sală'],['incalzire','Încălzire bună înainte de antrenament'],['creatina','Am luat creatina'],['proteina','2–3 mese bogate în proteină'],['apa','Am băut destulă apă (2–3 L)'],['somn','M-am culcat la timp'],['fastfood','Fără fast food'],['alcool','Fără alcool'],['poza','Poză de progres']].map(([id,text])=>({id,text}));
+const checklist=()=>rules&&Array.isArray(rules.checklist)?rules.checklist:DEF_CHECK;
+const ckCount=x=>{const l=checklist(),c=(x&&x.checks&&typeof x.checks==='object')?x.checks:{};return[l.filter(i=>c[i.id]).length,l.length]};
+const ensureRules=()=>{if(!rules)rules={start:startD(),items:[]};if(!Array.isArray(rules.items))rules.items=[];if(!Array.isArray(rules.checklist))rules.checklist=clone(DEF_CHECK)};
+const blankDay=d=>({date:d,done:false,tags:[],text:'',creatina:null,checks:{},media:[]});
+
+let tt=0;function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)}
+function note(m){const n=$('#note');n.textContent=m;n.hidden=!m}
+function st(m){const s=$('#sst');if(s)s.textContent=m}
+
+const Q={};
+const pending=p=>!!(Q[p]&&(Q[p].t||Q[p].busy));
+function save(p,get,delay=700){if(!db){toast('Datele nu pot fi salvate aici.');return}const q=Q[p]||(Q[p]={});q.get=get;clearTimeout(q.t);st('Se salvează…');q.t=setTimeout(()=>run(p),delay)}
+async function run(p){const q=Q[p];q.t=0;if(q.busy){q.again=1;return}q.busy=1;try{do{q.again=0;await db.doc(p).set(clone(q.get()))}while(q.again);st('Salvat')}catch(e){st('Nesalvat');toast(e&&e.code==='quota_exceeded'?'Spațiul pentru date e plin.':'Nu s-a putut salva. Verifică internetul și încearcă iar.')}finally{q.busy=0}}
+function flush(p){const q=Q[p];if(q&&q.t){clearTimeout(q.t);run(p)}}
+function arm(t){if(t.dataset.arm)return true;t.dataset.arm=1;t.classList.add('arm');const o=t.innerHTML;t.textContent='Sigur?';setTimeout(()=>{if(t.isConnected&&t.dataset.arm){delete t.dataset.arm;t.classList.remove('arm');t.innerHTML=o}},3000);return false}
+
+function thumb(m,big){if(!m||!okId(m.id))return big?`<div class="tile ph">${I.cam}<span>Poza vine curând</span></div>`:`<span>${I.cam}</span>`;
+  const src=okId(m.thumb)?`<img data-blob="${m.thumb}" alt="">`:m.kind==='video'?`<video data-blob="${m.id}" data-frag="1" muted playsinline preload="metadata"></video>`:`<img data-blob="${m.id}" alt="">`;
+  return src+(m.kind==='video'?`<span class="pl">${I.play}</span>`:'')}
+
+function renderDays(){
+  const s=startD(),td=today(),n=dayN(td),[yy,mm]=calM.split('-').map(Number),dim=new Date(yy,mm,0).getDate();
+  let W=0,M=0;for(let i=1;i<=dim;i++){const x=days[calM+'-'+pad(i)];if(!x)continue;const k=kind(x.tags);if(k==='miss')M++;else if(k&&k!=='rest')W++}
+  const ws=weekStart(td);let wm=0;for(let i=0;i<7;i++)if(missOn(addD(ws,i)))wm++;
+  const[cd,ct]=ckCount(days[td]);
+  $('#dHead').innerHTML=`<h1 class="big">${!loaded?'Se încarcă…':n<1?'Începe pe '+shortD(s):'Ziua '+n}</h1><div class="stats"><span>lista de azi: <b>${cd}/${ct}</b></span><span>săptămâna asta: <b>${wm}/2</b> ratate</span></div>`;
+  $('#calT').innerHTML=`<b>${MO[mm-1][0].toUpperCase()+MO[mm-1].slice(1)} ${yy}</b><small>${W} ${W===1?'antrenament':'antrenamente'} · ${M} ${M===1?'ratată':'ratate'}</small>`;
+  $('#mnext').disabled=calM>=td.slice(0,7);
+  const off=(new Date(yy,mm-1,1).getDay()+6)%7;let g=['L','Ma','Mi','J','V','S','D'].map(w=>`<div class="wd">${w}</div>`).join('')+'<div></div>'.repeat(off);
+  for(let i=1;i<=dim;i++){const d=calM+'-'+pad(i),x=days[d],fut=d>td,[a,b]=ckCount(x);
+    g+=`<button class="c ${x?kind(x.tags):''}${fut?' fut':''}${d===td?' now':''}${x&&x.done&&!fut?' ok':''}" ${fut?'disabled':`data-act="open" data-d="${d}"`} aria-label="${esc(longD(d))}">${i}${a&&b?`<i style="--p:${(a/b).toFixed(2)}"></i>`:''}</button>`}
+  $('#cal').innerHTML=g;
+  $('#sub').textContent=(rules&&rules.subtitle)||'Jurnalul meu de sală';
+  const t=days[td],fresh=!CLAUDE&&loaded&&!Object.keys(days).length&&!rules;
+  $('#cta').innerHTML=fresh?`<div class="card rule"><p class="rt">Bun venit!</p><p class="rs">Ai deja jurnalul în aplicația din Claude? Acolo, în Reguli → Backup, salvează-l într-un fișier .zip, apoi importă-l aici. Datele rămân doar în telefonul tău.</p><div class="ra"><button class="btn" data-act="bkimp">Importă backup</button><button class="btn ghost" data-act="open" data-d="${td}">Încep de la zero</button></div></div>`:loaded?(t&&t.done?`<button class="btn ghost wide" data-act="open" data-d="${td}">${I.check} Azi e bifat. Deschide ziua</button>`:`<button class="btn wide" data-act="open" data-d="${td}">${I.plus} Completează ziua de azi</button>`):'';
+  const list=[];for(let i=dim;i>=1;i--){const d=calM+'-'+pad(i);if(d<=td&&(days[d]||(loaded&&d>=s)))list.push(d)}
+  $('#list').innerHTML=list.map(card).join('')||(loaded?'<p class="eyebrow">Nicio zi notată în luna asta.</p>':'');hydrate($('#list'));
+}
+function card(d){const x=days[d]||{},n=dayN(d),m=Array.isArray(x.media)?x.media:[],[a,b]=ckCount(x);
+  const th=m.slice(0,4).map(i=>`<span>${thumb(i)}</span>`).join('')+(m.length>4?`<span>+${m.length-4}</span>`:'');
+  return `<button class="day ${kind(x.tags)}" data-act="open" data-d="${d}"><div class="dh"><b>${esc(longD(d))}</b><span class="dn">${n<1?'înainte de start':'Ziua '+n}</span></div>
+  <div class="tags">${x.done?'<span class="tg ok">✓ completată</span>':'<span class="tg no">necompletată</span>'}${a?`<span class="tg">listă ${a}/${b}</span>`:''}${(x.tags||[]).map(t=>`<span class="tg">${esc(t)}</span>`).join('')}${x.creatina?`<span class="tg">${esc(x.creatina)} g creatină</span>`:''}</div>
+  ${x.text?`<p class="tx">${esc(x.text)}</p>`:''}${th?`<div class="th">${th}</div>`:''}</button>`}
+
+function openDay(d){
+  if(!isDate(d))return;openDate=d;if(!days[d])days[d]=blankDay(d);
+  const x=days[d],n=dayN(d);
+  $('#sheet').innerHTML=`<header class="sh-h"><button class="back" data-act="close" aria-label="Înapoi">${I.back}</button><div class="sh-t"><b>${esc(longD(d))}</b><small>${n<1?'Înainte de start':'Ziua '+n}</small></div><span class="sst" id="sst"></span></header>
+  <div class="sh-b">
+    <button class="done" id="sDone" data-act="done" aria-pressed="${!!x.done}"><span class="bx">${I.check}</span><span id="sDoneL"></span></button>
+    <section><div class="h3r"><h3>Lista zilei</h3><span id="ckN"></span></div><div class="cl" id="sChk"></div></section>
+    <section><h3>Ce am lucrat</h3><div class="chips" id="sTags"></div></section>
+    <section><h3><label for="sText">Cum a fost, cum m-am simțit</label></h3><textarea id="sText" rows="7" placeholder="Exerciții, greutăți, PR-uri, cum s-a simțit umărul…"></textarea></section>
+    <section class="cr"><label for="sCr">Creatină</label><input id="sCr" type="number" inputmode="decimal" min="0" max="100" step="1"><span>g</span></section>
+    <section><h3>Poze și video</h3><div class="mg" id="sMedia"></div><input id="sFile" type="file" accept="image/*,video/*" multiple hidden></section>
+  </div>`;
+  $('#sText').value=x.text||'';$('#sCr').value=x.creatina??'';syncSheet();renderMedia();
+  $('#sheet').hidden=false;$('#sheet').scrollTop=0;document.body.classList.add('lock');
+  $('#sText').addEventListener('input',e=>{days[d].text=e.target.value;save('days/'+d,()=>days[d])});
+  $('#sText').addEventListener('blur',()=>flush('days/'+d));
+  $('#sCr').addEventListener('input',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));days[d].creatina=isFinite(v)?v:null;save('days/'+d,()=>days[d])});
+  $('#sFile').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';addFiles(f,d)});
+}
+function syncCk(){const[a,b]=ckCount(days[openDate]);const e=$('#ckN');if(e)e.textContent=a+'/'+b+' bifate'}
+function syncSheet(){const x=days[openDate];if(!x)return;const b=$('#sDone');b.setAttribute('aria-pressed',!!x.done);$('#sDoneL').textContent=x.done?'Zi completată':'Bifează ziua ca completată';
+  $('#sTags').innerHTML=TAGS.map(t=>`<button class="chip ${TK[t]||''}" data-act="tag" data-t="${esc(t)}" aria-pressed="${(x.tags||[]).includes(t)}">${esc(t)}</button>`).join('');
+  const c=(x.checks&&typeof x.checks==='object')?x.checks:{};$('#sChk').innerHTML=checklist().map(it=>`<button class="ck" data-act="chk" data-c="${esc(it.id)}" aria-pressed="${!!c[it.id]}"><span class="bx">${I.check}</span><span>${esc(it.text)}</span></button>`).join('');syncCk();
+  const tx=$('#sText');if(tx&&document.activeElement!==tx&&tx.value!==(x.text||''))tx.value=x.text||''}
+function renderMedia(){const el=$('#sMedia');if(!el||!openDate)return;const m=days[openDate].media||[];
+  let h=m.map((it,i)=>okId(it.id)?`<div class="tile">${thumb(it)}<button class="v" data-act="view" data-d="${openDate}" data-i="${i}" aria-label="Deschide"></button><button class="x" data-act="delmedia" data-i="${i}" aria-label="Șterge">${I.x}</button></div>`:thumb(it,1)).join('');
+  for(let i=0;i<ups;i++)h+='<div class="tile ph"><span class="spin"></span><span>Se încarcă…</span></div>';
+  h+=assets?`<button class="tile add" data-act="pick">${I.plus}<span>Adaugă poze sau video</span></button>`:'<div class="tile ph"><span>Pozele se adaugă din aplicația Claude, logat</span></div>';
+  el.innerHTML=h;hydrate(el)}
+function closeSheet(){if(openDate)flush('days/'+openDate);openDate=null;$('#sheet').hidden=true;$('#sheet').innerHTML='';document.body.classList.remove('lock');renderDays()}
+
+function toJpeg(file,max,q){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{const s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(u);b?res(b):rej({code:'format'})},'image/jpeg',q)}catch(e){URL.revokeObjectURL(u);rej({code:'format'})}};im.onerror=()=>{URL.revokeObjectURL(u);rej({code:'format'})};im.src=u})}
+function poster(file){return new Promise(res=>{const u=URL.createObjectURL(file),v=document.createElement('video');let done=0;const fin=b=>{if(done)return;done=1;URL.revokeObjectURL(u);res(b)};v.muted=true;v.playsInline=true;v.preload='auto';
+  v.onloadeddata=()=>{v.currentTime=Math.min(1,(v.duration||2)/2)};v.onseeked=()=>{try{const s=Math.min(1,480/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=Math.round(v.videoWidth*s)||480;c.height=Math.round(v.videoHeight*s)||270;c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(b=>fin(b),'image/jpeg',.75)}catch(e){fin(null)}};v.onerror=()=>fin(null);setTimeout(()=>fin(null),9000);v.src=u})}
+async function upOne(f){const isV=/^video\//.test(f.type)||/\.(mov|mp4|m4v|webm)$/i.test(f.name||'');
+  if(isV){const max=CLAUDE?20:500;if(f.size>max*1048576)throw{code:'big_video',mb:Math.round(f.size/1048576),max};const r=await assets.upload(f,{type:CLAUDE?(/^video\/(mp4|webm)$/.test(f.type)?f.type:'video/mp4'):(f.type||'video/quicktime')});let th=null;const p=await poster(f);if(p)try{th=(await assets.upload(p,{type:'image/jpeg'})).id}catch(e){}return{id:r.id,thumb:th,kind:'video'}}
+  let big;try{big=await toJpeg(f,2048,.85)}catch(e){if(/^image\/(jpeg|png|webp|gif)$/.test(f.type)&&(!CLAUDE||f.size<=20*1048576))big=f;else throw e}
+  const r=await assets.upload(big,{type:big.type||'image/jpeg'});let th=null;try{th=(await assets.upload(await toJpeg(f,480,.74),{type:'image/jpeg'})).id}catch(e){}return{id:r.id,thumb:th,kind:'image'}}
+function upErr(e){const c=e&&e.code;if(e&&e.name==='QuotaExceededError')return'S-a umplut spațiul de pe telefon.';return c==='big_video'?`Video-ul are ${e.mb} MB, iar limita e ${e.max} MB. Taie-l mai scurt din Poze și încearcă iar.`:c==='too_large'?'Fișierul e prea mare (maxim 20 MB).':c==='format'||c==='unsupported_type'?'Formatul acestui fișier nu e acceptat.':c==='quota_or_state'?'S-a umplut spațiul pentru poze.':c==='rate_limited'?'Prea multe încărcări deodată. Mai încearcă puțin mai târziu.':'Nu s-a putut încărca. Încearcă din nou.'}
+async function addFiles(files,d){if(!assets){toast('Încărcarea nu merge aici.');return}
+  for(const f of files){ups++;renderMedia();try{const it=await upOne(f);const day=days[d]||(days[d]=blankDay(d));day.media=(Array.isArray(day.media)?day.media:[]).concat(it);save('days/'+d,()=>days[d],0)}catch(e){toast(upErr(e))}finally{ups--;if(openDate===d)renderMedia();renderDays()}}}
+
+function openViewer(d,i){const all=(days[d]&&days[d].media)||[],items=all.filter(m=>okId(m.id)),idx=Math.max(0,items.indexOf(all[i]));
+  $('#vtrack').innerHTML=items.map(m=>`<div>${m.kind==='video'?`<video data-blob="${m.id}" controls playsinline preload="metadata"${okId(m.thumb)?` data-poster="${m.thumb}"`:''}></video>`:`<img data-blob="${m.id}" alt="">`}</div>`).join('');hydrate($('#vtrack'));
+  $('#viewer').hidden=false;const many=items.length>1;$('.vb.pv').hidden=!many;$('.vb.nx').hidden=!many;
+  requestAnimationFrame(()=>{const t=$('#vtrack');t.scrollLeft=idx*t.clientWidth})}
+function closeViewer(){for(const v of document.querySelectorAll('#vtrack video'))v.pause();$('#viewer').hidden=true;$('#vtrack').innerHTML=''}
+const vstep=k=>{const t=$('#vtrack');t.scrollBy({left:k*t.clientWidth,behavior:'smooth'})};
+
+function weeksMissed(){const s=startD(),td=today(),out=[];for(let w=weekStart(s);w<=td;w=addD(w,7)){let c=0;for(let k=0;k<7;k++){const d=addD(w,k);if(d>=s&&d<=td&&missOn(d))c++}out.push([w,c])}return out}
+function renderRules(){const el=$('#rBody'),f=document.activeElement;if(el.contains(f)&&f.matches('input,textarea'))return;
+  const s=startD(),td=today(),n=dayN(td);
+  $('#rHead').innerHTML=`<div class="stats"><span>de la ${shortD(s)}</span>${n>=1?`<span>ziua <b>${n}</b></span>`:''}</div><label class="startl">Început <input type="date" id="rStart" value="${esc(s)}"></label><label class="startl">Descriere <input id="rSub" value="${esc(rules&&rules.subtitle||'')}" placeholder="Jurnalul meu de sală" maxlength="80"></label>`;
+  $('#rSub').addEventListener('change',e=>{ensureRules();rules.subtitle=e.target.value.trim();save('app/rules',()=>rules,0);renderDays()});
+  $('#rStart').addEventListener('change',e=>{if(!isDate(e.target.value))return;ensureRules();rules.start=e.target.value;save('app/rules',()=>rules,0);renderAll()});
+  if(!rules){el.innerHTML=loaded?'<p class="eyebrow" style="margin-top:14px">Nicio regulă încă. Adaug-o mai jos.</p>':'';return}
+  el.innerHTML=(rules.items||[]).map((r,i)=>{const sl=(r.slips||[]).map((x,j)=>({...x,j})).sort((a,b)=>a.date<b.date?-1:1);let stt;
+    if(r.auto==='missed'){const w=weeksMissed(),over=w.filter(x=>x[1]>2).length;stt=`<p class="rs">Se calculează din zilele marcate „Ratat”. ${over?`Peste limită în ${over} ${over===1?'săptămână':'săptămâni'}.`:'Nicio săptămână peste limită.'}</p><div class="wk">${w.slice(-6).map(([a,c])=>`<span class="${c>2?'bad':''}">săpt. ${shortD(a)}: <b>${c}</b>/2</span>`).join('')}</div>`}
+    else if(!sl.length)stt='<p class="rs ok">✓ Fără abateri</p>';
+    else{const last=sl[sl.length-1].date,c=Math.max(0,diff(last,td));stt=`<p class="rs">Ultima abatere: ${shortD(last)} · ${c===0?'azi':c===1?'de atunci 1 zi curată':'de atunci '+zile(c)+' curate'}</p>`}
+    return `<div class="card rule">${editRule===i?`<div class="sf"><input id="reT" value="${esc(r.text)}" maxlength="200" aria-label="Textul regulii"><button class="btn" data-act="rsave" data-r="${i}">Salvează</button><div class="ra"><button class="btn ghost" data-act="rcancel">Renunță</button><button class="mini" data-act="rdel" data-r="${i}">Șterge regula</button></div></div>`:`<p class="rt">${esc(r.text)}</p>`}${stt}
+    ${sl.length?`<ul class="slips">${sl.map(x=>`<li><span class="sd">${shortD(x.date)}</span><span class="sn">${esc(x.note||'')}</span><button class="mini" data-act="slipdel" data-r="${i}" data-s="${x.j}" aria-label="Șterge abaterea">${I.x}</button></li>`).join('')}</ul>`:''}
+    ${slipForm===i?`<div class="sf"><input type="date" id="sfD" value="${td}" aria-label="Data"><input id="sfN" placeholder="Ce s-a întâmplat (opțional)" maxlength="200"><div class="ra"><button class="btn" data-act="slipsave" data-r="${i}">Salvează abaterea</button><button class="btn ghost" data-act="slipcancel">Renunță</button></div></div>`
+      :(editRule===i?'':`<div class="ra">${r.auto?'':`<button class="btn ghost" data-act="slipform" data-r="${i}">${I.plus} Abatere</button>`}<button class="btn ghost" data-act="redit" data-r="${i}">Editează</button></div>`)}</div>`}).join('')}
+
+function renderW(){const it=((weights&&weights.items)||[]).filter(p=>isDate(p.date)&&isFinite(p.kg)).sort((a,b)=>a.date<b.date?-1:1),L=it[it.length-1],P=it[it.length-2],F=it[0];
+  const sg=v=>(v>0?'+':v<0?'−':'±')+kgf(Math.abs(v))+' kg';
+  $('#wHead').innerHTML=`<h1 class="big">${L?kgf(L.kg)+' kg':'—'}</h1><div class="stats">${L?`<span>${esc(shortD(L.date))}</span>`:''}${P?`<span>față de ${esc(shortD(P.date))}: <b>${sg(L.kg-P.kg)}</b></span>`:''}${F&&it.length>2?`<span>de la ${esc(shortD(F.date))}: <b>${sg(L.kg-F.kg)}</b></span>`:''}</div>`;
+  $('#wList').innerHTML=it.map((p,i)=>({p,i})).reverse().map(({p})=>{const j=weights.items.indexOf(p);return `<div class="wr"><span class="dn">${esc(shortD(p.date))}</span><b>${kgf(p.kg)} kg</b><span class="wn">${esc(p.note||'')}</span><button class="mini" data-act="wdel" data-i="${j}" aria-label="Șterge">${I.x}</button></div>`}).join('');
+  drawW()}
+function drawW(){const s=$('#wsvg');if(!s||!s.clientWidth)return;const W=s.clientWidth,H=s.clientHeight,it=((weights&&weights.items)||[]).filter(p=>isDate(p.date)&&isFinite(p.kg)).sort((a,b)=>a.date<b.date?-1:1);
+  if(it.length<2){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Adaugă cel puțin două cântăriri</text>`;return}
+  const xs=it.map(p=>parse(p.date).getTime()),ys=it.map(p=>+p.kg),lo=Math.min(...ys)-.8,hi=Math.max(...ys)+.8,l=28,r=28,t=30,b=28;
+  const X=v=>l+(v-xs[0])/((xs[xs.length-1]-xs[0])||1)*(W-l-r),Y=v=>t+(hi-v)/(hi-lo)*(H-t-b),few=W/it.length>58;
+  let h=`<path class="ln" d="${it.map((p,i)=>(i?'L':'M')+X(xs[i]).toFixed(1)+' '+Y(ys[i]).toFixed(1)).join('')}"/>`;
+  it.forEach((p,i)=>{const show=few||i===0||i===it.length-1||ys[i]===Math.max(...ys)||ys[i]===Math.min(...ys);h+=`<circle class="dt" cx="${X(xs[i])}" cy="${Y(ys[i])}" r="5"/>`;if(show)h+=`<text class="vl" x="${X(xs[i])}" y="${Y(ys[i])-12}" text-anchor="middle">${kgf(ys[i])}</text><text x="${X(xs[i])}" y="${H-8}" text-anchor="middle">${esc(shortD(p.date))}</text>`});
+  s.innerHTML=h}
+const wro=new ResizeObserver(drawW);wro.observe($('#wsvg'));
+
+function renderCk(){const el=$('#cBody'),f=document.activeElement;if(el.contains(f)&&f.matches('input'))return;const l=checklist();
+  el.innerHTML=l.map((it,i)=>editCk===i?`<div class="sf" style="margin:6px 0"><input id="ceT" value="${esc(it.text)}" maxlength="120" aria-label="Text"><div class="ra" style="margin-top:0"><button class="btn" data-act="csave" data-i="${i}">Salvează</button><button class="btn ghost" data-act="ccancel">Renunță</button><button class="mini" data-act="cdel" data-i="${i}">Șterge</button></div></div>`
+   :`<div class="cli"><span>${esc(it.text)}</span><button class="mini" data-act="cup" data-i="${i}" aria-label="Mută mai sus"${i?'':' disabled'}>↑</button><button class="mini" data-act="cedit" data-i="${i}">Editează</button></div>`).join('')||'<p class="eyebrow">Lista e goală. Adaugă ceva mai jos.</p>'}
+
+let bkZip=null,bkBusy=false,bkMsg='',bkEst=false;
+const hasContent=x=>x&&(x.done||(x.tags&&x.tags.length)||x.text||(x.media&&x.media.length)||(x.checks&&Object.keys(x.checks).length)||x.creatina);
+function setBk(m){bkMsg=m;const e=$('#bkSt');if(e)e.textContent=m}
+function renderBk(){const el=$('#bkBody');if(!el)return;
+  $('#bkInfo').textContent=CLAUDE?'Salvează tot jurnalul, cu poze și video-uri, într-un fișier .zip. Din el îl poți importa în aplicația separată.':'Datele stau doar în telefonul ăsta. Fă din când în când un backup și păstrează fișierul în Fișiere sau iCloud.';
+  el.innerHTML=`<div class="sf"><p class="rs" id="bkSt">${esc(bkMsg)}</p>${bkZip?`<button class="btn" data-act="bksave">Salvează fișierul (${mb(bkZip.size)})</button>`:`<button class="btn" data-act="bkprep"${bkBusy?' disabled':''}>${bkBusy?'Se pregătește…':'Pregătește backup'}</button>`}${CLAUDE?'':'<button class="btn ghost" data-act="bkimp">Importă backup</button>'}</div>`;
+  if(!CLAUDE&&!bkEst&&navigator.storage&&navigator.storage.estimate){bkEst=true;Promise.all([navigator.storage.estimate(),navigator.storage.persisted?navigator.storage.persisted():false]).then(([e,pe])=>{if(!bkMsg)setBk('Spațiu folosit pe telefon: '+mb(e.usage||0)+(pe?' · salvare permanentă pornită':''))}).catch(()=>{})}}
+async function buildZip(prog){const docs={};for(const d in days)if(isDate(d)&&hasContent(days[d]))docs['days/'+d]=clone(days[d]);if(rules)docs['app/rules']=clone(rules);if(weights)docs['app/weights']=clone(weights);
+  const ids=[];for(const k in docs)if(k.startsWith('days/'))for(const m of docs[k].media||[])for(const id of[m.id,m.thumb])if(okId(id)&&!ids.includes(id))ids.push(id);
+  const files=[],media=[];let i=0;
+  for(const id of ids){prog(++i,ids.length);let b=null;try{b=await getBlob(id)}catch(e){}if(!b)continue;const type=b.type||'application/octet-stream',path='media/'+id+'.'+(EXT[type]||'bin');files.push({name:path,blob:b});media.push({id,type,path})}
+  files.unshift({name:'data.json',blob:new Blob([JSON.stringify({format:'jurnal-sala-backup',version:1,created:new Date().toISOString(),docs,media})],{type:'application/json'})});
+  return zipStore(files)}
+function dlAnchor(f){const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);setBk('Fișierul a fost descărcat.');bkZip=null;renderBk()}
+async function saveZip(z){const name='jurnal-sala-backup-'+today()+'.zip';
+  if(CLAUDE){let dl=null;try{dl=await use('downloads')}catch(e){}if(!dl){setBk('Salvarea de fișiere nu merge aici. Deschide pagina în browser.');return}
+    try{await dl.save({filename:name,data:z});bkZip=null;bkMsg='Gata, fișierul e salvat ('+mb(z.size)+'). Acum îl poți importa în aplicația separată.';renderBk()}catch(e){const c=e&&e.code;setBk(c==='declined'?'Ai anulat salvarea. Poți încerca din nou.':c==='rate_limited'?'Așteaptă puțin și încearcă iar.':c==='host_unavailable'?'Aplicația asta nu poate salva fișiere. Deschide pagina în browser.':c==='too_large'?'Fișierul e prea mare pentru locul ales.':'Nu s-a putut salva fișierul.')}return}
+  const f=new File([z],name,{type:'application/zip'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});bkZip=null;bkMsg='Gata. Păstrează fișierul în Fișiere sau iCloud.';renderBk()}catch(e){if(e&&e.name==='AbortError')setBk('Ai anulat. Poți încerca din nou.');else dlAnchor(f)}return}
+  dlAnchor(f)}
+async function importZip(file){note('Se citește backup-ul…');
+  try{const z=await unzip(file),dj=await z.get('data.json');if(!dj)throw{code:'format'};const meta=JSON.parse(await dj.text());if(!meta||!/^(jurnal-sala|revenire-umar)-backup$/.test(meta.format)||typeof meta.docs!=='object')throw{code:'format'};
+    await IDB.clear('docs');await IDB.clear('blobs');
+    for(const k in meta.docs)if(/^(days\/\d{4}-\d{2}-\d{2}|app\/(rules|weights))$/.test(k)&&meta.docs[k]&&typeof meta.docs[k]==='object')await IDB.put('docs',k,meta.docs[k]);
+    const list=Array.isArray(meta.media)?meta.media:[];let i=0;
+    for(const m of list){i++;note(`Se importă pozele: ${i}/${list.length}`);if(!m||!okId(m.id)||typeof m.path!=='string')continue;const b=await z.get(m.path);if(b)await IDB.put('blobs',m.id,new Blob([b],{type:typeof m.type==='string'?m.type:''}))}
+    try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
+    note('Gata! Se deschide jurnalul…');setTimeout(()=>location.reload(),600)
+  }catch(e){note('');toast(e&&e.name==='QuotaExceededError'?'Nu e destul spațiu pe telefon.':'Fișierul nu e un backup valid al jurnalului.')}}
+function renderAll(){renderDays();renderRules();renderCk();renderW();renderBk()}
+function route(){const h=(location.hash||'').slice(1),v=['zile','reguli','greutate'].includes(h)?h:'zile';for(const s of document.querySelectorAll('.view'))s.hidden=s.id!=='v-'+v;for(const a of document.querySelectorAll('.tabs a'))a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');window.scrollTo(0,0);if(v==='greutate')drawW()}
+window.addEventListener('hashchange',route);
+
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,ri=+t.dataset.r;
+  if(a==='open')openDay(t.dataset.d);else if(a==='close')closeSheet();
+  else if(a==='done'){const x=days[openDate];x.done=!x.done;syncSheet();save('days/'+openDate,(d=>()=>days[d])(openDate),0)}
+  else if(a==='tag'){const x=days[openDate],g=t.dataset.t;x.tags=Array.isArray(x.tags)?x.tags:[];x.tags=x.tags.includes(g)?x.tags.filter(y=>y!==g):x.tags.concat(g);t.setAttribute('aria-pressed',x.tags.includes(g));save('days/'+openDate,(d=>()=>days[d])(openDate),400)}
+  else if(a==='pick')$('#sFile').click();
+  else if(a==='bkprep'){if(bkBusy)return;bkBusy=true;bkMsg='';renderBk();buildZip((i,n)=>setBk(`Se adună pozele și video-urile: ${i}/${n}`)).then(z=>{bkZip=z;bkMsg='Backup gata ('+mb(z.size)+'). Apasă ca să-l salvezi.'}).catch(()=>{bkMsg='Nu s-a putut pregăti backup-ul. Încearcă din nou.'}).finally(()=>{bkBusy=false;renderBk()})}
+  else if(a==='bksave'){if(bkZip)saveZip(bkZip)}
+  else if(a==='bkimp'){if(CLAUDE)return;if(Object.keys(days).some(d=>hasContent(days[d]))&&!arm(t))return;$('#bkFile').click()}
+  else if(a==='chk'){const x=days[openDate],id=t.dataset.c;if(!x.checks||typeof x.checks!=='object')x.checks={};if(x.checks[id])delete x.checks[id];else x.checks[id]=true;t.setAttribute('aria-pressed',!!x.checks[id]);syncCk();save('days/'+openDate,(d=>()=>days[d])(openDate),400)}
+  else if(a==='mprev'||a==='mnext'){const[y,m]=calM.split('-').map(Number),n=new Date(y,m-1+(a==='mnext'?1:-1),1),k=n.getFullYear()+'-'+pad(n.getMonth()+1);if(k>today().slice(0,7))return;calM=k;renderDays()}
+  else if(a==='cadd'){const v=$('#cNew').value.trim();if(!v)return;ensureRules();rules.checklist.push({id:'c'+Date.now().toString(36),text:v});$('#cNew').value='';t.blur();save('app/rules',()=>rules,0);renderCk();renderDays()}
+  else if(a==='cedit'){editCk=+t.dataset.i;renderCk();$('#ceT')&&$('#ceT').focus()}
+  else if(a==='ccancel'){editCk=-1;t.blur();renderCk()}
+  else if(a==='csave'){const v=$('#ceT').value.trim();if(!v)return;ensureRules();rules.checklist[+t.dataset.i].text=v;editCk=-1;t.blur();save('app/rules',()=>rules,0);renderCk()}
+  else if(a==='cdel'){if(!arm(t))return;ensureRules();rules.checklist.splice(+t.dataset.i,1);editCk=-1;save('app/rules',()=>rules,0);renderCk();renderDays()}
+  else if(a==='cup'){const i=+t.dataset.i;if(!i)return;ensureRules();const l=rules.checklist;[l[i-1],l[i]]=[l[i],l[i-1]];save('app/rules',()=>rules,0);renderCk()}
+  else if(a==='view')openViewer(t.dataset.d,+t.dataset.i);
+  else if(a==='delmedia'){if(!arm(t))return;const d=openDate,x=days[d],m=x.media[+t.dataset.i];x.media=x.media.filter(y=>y!==m);save('days/'+d,()=>days[d],0);renderMedia();if(assets&&m){for(const id of[m.id,m.thumb])if(okId(id))assets.delete(id).catch(()=>{})}}
+  else if(a==='vclose')closeViewer();else if(a==='vprev')vstep(-1);else if(a==='vnext')vstep(1);
+  else if(a==='slipform'){slipForm=ri;editRule=-1;renderRules();$('#sfN')&&$('#sfN').focus()}
+  else if(a==='slipcancel'||a==='rcancel'){slipForm=-1;editRule=-1;t.blur();renderRules()}
+  else if(a==='slipsave'){const d=$('#sfD').value,n=$('#sfN').value.trim();if(!isDate(d)){toast('Alege o dată.');return}const r=rules.items[ri];r.slips=(r.slips||[]).concat({date:d,note:n});slipForm=-1;t.blur();save('app/rules',()=>rules,0);renderRules()}
+  else if(a==='slipdel'){if(!arm(t))return;const r=rules.items[ri];r.slips=r.slips.filter((_,j)=>j!==+t.dataset.s);save('app/rules',()=>rules,0);renderRules()}
+  else if(a==='redit'){editRule=ri;slipForm=-1;renderRules()}
+  else if(a==='rsave'){const v=$('#reT').value.trim();if(!v)return;rules.items[ri].text=v;editRule=-1;t.blur();save('app/rules',()=>rules,0);renderRules()}
+  else if(a==='rdel'){if(!arm(t))return;rules.items.splice(ri,1);editRule=-1;save('app/rules',()=>rules,0);renderRules()}
+  else if(a==='radd'){const v=$('#rNew').value.trim();if(!v)return;ensureRules();rules.items=(rules.items||[]).concat({id:Date.now().toString(36),text:v,slips:[]});$('#rNew').value='';t.blur();save('app/rules',()=>rules,0);renderRules()}
+  else if(a==='wadd'){const d=$('#wD').value,k=parseFloat($('#wK').value.replace(',','.'));if(!isDate(d)){toast('Alege data.');return}if(!(k>30&&k<250)){toast('Scrie greutatea în kg, de exemplu 76,4.');return}if(!weights)weights={items:[]};weights.items=(weights.items||[]).concat({date:d,kg:Math.round(k*10)/10,note:$('#wN').value.trim()});$('#wK').value='';$('#wN').value='';save('app/weights',()=>weights,0);renderW()}
+  else if(a==='wdel'){if(!arm(t))return;weights.items.splice(+t.dataset.i,1);save('app/weights',()=>weights,0);renderW()}
+});
+document.addEventListener('keydown',e=>{if(!$('#viewer').hidden){if(e.key==='Escape')closeViewer();else if(e.key==='ArrowLeft')vstep(-1);else if(e.key==='ArrowRight')vstep(1)}else if(!$('#sheet').hidden&&e.key==='Escape')closeSheet()});
+
+$('#wD').value=today();route();renderAll();
+$('#bkFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importZip(f)});
+if(!CLAUDE){const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.appendChild(l);if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});try{navigator.storage&&navigator.storage.persisted&&navigator.storage.persisted().then(p=>{if(!p&&navigator.storage.persist)navigator.storage.persist()})}catch(e){}}
+const use=n=>CLAUDE?window.claude.use(n):Promise.resolve(n==='db'?LocalDB:n==='assets'?LocalAssets:null);
+(async()=>{
+  try{db=await use('db')}catch(e){db=null}
+  if(!CLAUDE){try{await IDB.open()}catch(e){db=null}}
+  if(!db){loaded=true;renderAll();note(CLAUDE?'Deschide aplicația din Claude, logat în contul tău, ca să-ți vezi zilele.':'Nu pot salva în memoria telefonului. Deschide aplicația din Safari, nu dintr-o fereastră privată.');return}
+  try{assets=await use('assets')}catch(e){assets=null}
+  const tm=setTimeout(()=>note('Datele nu se încarcă acum. Verifică internetul.'),10000);
+  const ok=sn=>{if(!sn.metadata.fromCache){clearTimeout(tm);note('')}};
+  const fail=e=>{clearTimeout(tm);note(e&&e.code==='revoked'?'Accesul la date s-a închis.':'Nu pot citi datele acum. Încearcă mai târziu.')};
+  db.collection('days').onSnapshot(sn=>{ok(sn);const nd={};for(const d of sn.docs){if(!isDate(d.id))continue;nd[d.id]=pending('days/'+d.id)&&days[d.id]?days[d.id]:clone(d.data())}
+    for(const k in days)if(!nd[k]&&(pending('days/'+k)||k===openDate))nd[k]=days[k];days=nd;loaded=true;
+    if(openDate&&!pending('days/'+openDate)&&!ups){syncSheet();renderMedia()}renderDays();renderRules()},fail);
+  db.doc('app/rules').onSnapshot(sn=>{ok(sn);if(pending('app/rules'))return;rules=sn.exists?clone(sn.data()):null;renderAll()},fail);
+  db.doc('app/weights').onSnapshot(sn=>{ok(sn);if(pending('app/weights'))return;weights=sn.exists?clone(sn.data()):null;renderW()},fail);
+})();
+}
+</script>
+</body>
+</html>
