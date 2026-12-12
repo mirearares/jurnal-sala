@@ -1,4 +1,4 @@
-const C = 'jurnal-sala-v1';
+const C = 'jurnal-sala-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -17,7 +17,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(r.url);
   // Pagina: întâi rețeaua (ca să vină actualizările), apoi copia salvată când nu e internet.
   if (r.mode === 'navigate') {
-    e.respondWith(fetch(r).then(res => {
+    e.respondWith(fetch(r, { cache: 'no-store' }).then(res => {
       const copy = res.clone();
       caches.open(C).then(c => c.put('./index.html', copy));
       return res;
