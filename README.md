@@ -34,3 +34,10 @@ Fă din când în când un backup, mai ales înainte să schimbi telefonul sau s
 - `manifest.webmanifest`, `sw.js`, `icon-*.png`, `apple-touch-icon.png`: ce o face să meargă ca aplicație instalată și fără internet.
 
 Aceeași pagină rulează și ca artifact în Claude. Acolo își salvează datele în contul Claude și are un buton de export, ca să le poți muta aici.
+
+## Ce mai are (versiunea 4)
+
+- **Progres**: seria de zile de sală, serii pentru fiecare punct din listă, cât din listă ai bifat pe săptămâni, câte antrenamente push / pull / picioare ai făcut luna asta.
+- **Durere umăr**: notezi de la 0 la 10 în fiecare zi și vezi graficul pe ultimele 45 de zile.
+- **Înainte și acum**: alegi două poze din orice zile și le compari una lângă alta sau cu un glisor. Poți salva comparația ca o singură imagine, cu data, ziua și greutatea.
+- **Aducere aminte de backup**: dacă n-ai mai făcut backup de 7 zile, aplicația îți amintește.
